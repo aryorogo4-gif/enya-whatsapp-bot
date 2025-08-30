@@ -1,0 +1,43 @@
+const express = require("express");
+const bodyParser = require("body-parser");
+const axios = require("axios");
+const { MessagingResponse } = require("twilio").twiml;
+
+const app = express();
+app.use(bodyParser.urlencoded({ extended: false }));
+
+// Endpoint Webhook untuk Twilio
+app.post("/whatsapp", async (req, res) => {
+  const twiml = new MessagingResponse();
+  const incomingMsg = req.body.Body;
+
+  try {
+    // Panggil ChatGPT (pakai API OpenAI)
+    const gptResponse = await axios.post(
+      "https://api.openai.com/v1/chat/completions",
+      {
+        model: "gpt-3.5-turbo",
+        messages: [{ role: "user", content: incomingMsg }]
+      },
+      {
+        headers: {
+          "Authorization": `Bearer ${process.env.OPENAI_API_KEY}`,
+          "Content-Type": "application/json"
+        }
+      }
+    );
+
+    const reply = gptResponse.data.choices[0].message.content;
+    twiml.message(reply);
+
+  } catch (error) {
+    console.error(error.response ? error.response.data : error.message);
+    twiml.message("Maaf, ada kesalahan teknis di server 🤖");
+  }
+
+  res.writeHead(200, { "Content-Type": "text/xml" });
+  res.end(twiml.toString());
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
